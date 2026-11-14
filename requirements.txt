@@ -1,0 +1,14 @@
+Django>=3.2,<4.0
+PyMySQL>=1.0,<2.0
+Pillow>=9.0
+dashscope>=1.20,<2.0
+numpy==1.26.2
+pandas==2.2.3
+requests>=2.25
+scikit-learn==1.6.1
+torch>=1.12,<3.0
+celery>=5.3,<6.0
+redis>=5.0,<7.0
+django-redis>=5.4,<6.0
+confluent-kafka>=2.3,<3.0
+gunicorn>=21.2,<24.0

@@ -1,0 +1,14 @@
+.venv
+__pycache__
+*.py[cod]
+*.sqlite3
+.idea
+.vscode
+.git
+cpython
+media
+staticfiles
+templates/**/*备份*
+templates/**/*old*
+KT模型桌面上一些关于banner文件.zip
+knowledge_trace.sql

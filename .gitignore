@@ -1,0 +1,43 @@
+# Python environments and caches
+.venv/
+venv/
+env/
+__pycache__/
+*.py[cod]
+*.so
+.pytest_cache/
+.mypy_cache/
+.coverage
+htmlcov/
+build/
+dist/
+*.egg-info/
+
+# Local configuration and credentials
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+
+# Django runtime data
+*.sqlite3
+*.db
+*.log
+staticfiles/
+media/problem_upload/
+media/test_problem_upload/
+
+# Local database exports
+knowledge_trace.sql
+*.sql.gz
+
+# IDE and operating-system files
+.idea/
+.vscode/
+.DS_Store
+
+# Local toolchains, binaries, and archives
+cpython/
+*.exe
+*.zip

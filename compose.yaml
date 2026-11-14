@@ -1,0 +1,107 @@
+services:
+  db:
+    image: mysql/mysql-server:8.0
+    restart: unless-stopped
+    environment:
+      MYSQL_DATABASE: ${KT_DB_NAME:-knowledge_trace}
+      MYSQL_USER: ${KT_DB_USER:-kt_app}
+      MYSQL_PASSWORD: ${KT_DB_PASSWORD:-kt_dev_password}
+      MYSQL_ROOT_PASSWORD: ${KT_DB_ROOT_PASSWORD:-kt_root_password}
+      TZ: Asia/Shanghai
+    ports:
+      - "${KT_DB_PORT:-3306}:3306"
+    command:
+      - --character-set-server=utf8mb4
+      - --collation-server=utf8mb4_unicode_ci
+    volumes:
+      - kt_mysql_data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -u root -p$$MYSQL_ROOT_PASSWORD --silent"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+
+  redis:
+    image: redis:7.4-alpine
+    restart: unless-stopped
+    command: ["redis-server", "--appendonly", "yes"]
+    ports:
+      - "${KT_REDIS_PORT:-6379}:6379"
+    volumes:
+      - kt_redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  web:
+    build: .
+    restart: unless-stopped
+    command: >-
+      sh -c "python manage.py migrate --noinput &&
+             python manage.py collectstatic --noinput &&
+             gunicorn knowledge_trace.wsgi:application --bind 0.0.0.0:8000 --workers ${KT_WEB_WORKERS:-3} --timeout 120"
+    environment: &app_environment
+      DJANGO_SETTINGS_MODULE: knowledge_trace.settings
+      DJANGO_SECRET_KEY: ${DJANGO_SECRET_KEY:-change-this-in-production}
+      DJANGO_DEBUG: "false"
+      DJANGO_ALLOWED_HOSTS: ${DJANGO_ALLOWED_HOSTS:-127.0.0.1,localhost,web,nginx}
+      KT_DB_NAME: ${KT_DB_NAME:-knowledge_trace}
+      KT_DB_USER: ${KT_DB_USER:-kt_app}
+      KT_DB_PASSWORD: ${KT_DB_PASSWORD:-kt_dev_password}
+      KT_DB_HOST: db
+      KT_DB_PORT: 3306
+      REDIS_URL: redis://redis:6379/0
+      KT_ASYNC_ANALYSIS: "true"
+      DASHSCOPE_API_KEY: ${DASHSCOPE_API_KEY:-}
+    ports:
+      - "${KT_WEB_PORT:-8001}:8000"
+    volumes:
+      # Bind the repository media directory so seeded article images and new
+      # uploads are visible to both Django and Nginx. A previously empty named
+      # volume hid the images copied into the application image.
+      - ./media:/app/media
+      - kt_static:/app/staticfiles
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/welcome/', timeout=3)"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 20s
+
+  worker:
+    build: .
+    restart: unless-stopped
+    command: celery -A knowledge_trace worker --loglevel=INFO --concurrency=${KT_CELERY_CONCURRENCY:-2}
+    environment: *app_environment
+    volumes:
+      - ./media:/app/media
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+
+  nginx:
+    image: nginx:1.27-alpine
+    restart: unless-stopped
+    ports:
+      - "${KT_HTTP_PORT:-8080}:80"
+    volumes:
+      - ./docker/nginx/default.conf:/etc/nginx/conf.d/default.conf:ro
+      - ./media:/app/media:ro
+      - kt_static:/app/staticfiles:ro
+    depends_on:
+      web:
+        condition: service_healthy
+
+volumes:
+  kt_mysql_data:
+  kt_redis_data:
+  kt_static:
